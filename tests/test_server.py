@@ -67,6 +67,7 @@ def test_customer_summary_returns_groups_only(bridge, expected):
     want = expected["customers_2011"]
     assert (got["identified_customers"], got["repeat_customers"], got["new_customers"]) == (want["identified"], want["repeat"], want["new"])
     assert round(100 * got["repeat_share"], 2) == want["repeat_share_pct"]
+    assert round(100 * got["share_of_their_net_sales_from_top_10_per_cent"], 1) == want["top_tenth_share_pct"]
     assert "customer_id" not in json.dumps(got)
 
 

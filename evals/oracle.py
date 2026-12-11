@@ -11,6 +11,7 @@ way. A number is never checked against the code that produced it.
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 
 import pandas as pd
@@ -83,6 +84,11 @@ def main() -> None:
         "repeat_share_pct": round(100 * (orders_each >= 2).mean(), 2),
         "new": int(((first_order >= "2011-01-01") & (first_order <= "2011-12-09")).sum()),
     }
+    # How concentrated the sales are: the share of the identified customers' net sales that the
+    # top tenth of them make. Net sales count the returns. A customer counts if he ordered in 2011.
+    net_each = y2011[y2011["customer"].isin(orders_each.index)].groupby("customer")["amount"].sum().sort_values(ascending=False)
+    top = net_each.head(math.ceil(len(net_each) * 0.1))
+    expected["customers_2011"]["top_tenth_share_pct"] = round(100 * top.sum() / net_each.sum(), 1)
 
     q3_2010 = figures(window(d, "2010-07-01", "2010-09-30"))["net"]
     q3_2011 = figures(window(d, "2011-07-01", "2011-09-30"))["net"]
