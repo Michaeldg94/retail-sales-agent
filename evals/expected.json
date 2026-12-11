@@ -1,0 +1,77 @@
+{
+  "y2011": {
+    "gross": 9493501.29,
+    "returns": 461116.32,
+    "net": 9032384.97,
+    "orders": 18223,
+    "return_rate_pct": 4.86
+  },
+  "y2010": {
+    "gross": 9406335.43,
+    "returns": 238978.74,
+    "net": 9167356.69,
+    "orders": 19627,
+    "return_rate_pct": 2.54
+  },
+  "nov_2011": {
+    "gross": 1457745.53,
+    "returns": 25010.54,
+    "net": 1432734.99,
+    "orders": 2751,
+    "return_rate_pct": 1.72
+  },
+  "dec_2011": {
+    "gross": 615493.27,
+    "returns": 174126.76,
+    "net": 441366.51,
+    "orders": 816,
+    "return_rate_pct": 28.29
+  },
+  "best_month": {
+    "month": "2011-11",
+    "net": 1432734.99
+  },
+  "top_product_2011": {
+    "code": "22423",
+    "name": "REGENCY CAKESTAND 3 TIER",
+    "net": 137864.83
+  },
+  "top_units_2010": {
+    "code": "21212",
+    "name": "PACK OF 72 RETROSPOT CAKE CASES",
+    "units": 57653
+  },
+  "most_returned_2011": {
+    "code": "23843",
+    "name": "PAPER CRAFT , LITTLE BIRDIE",
+    "returns": 168469.6
+  },
+  "second_country_2011": {
+    "name": "Netherlands",
+    "net": 274725.06,
+    "share_pct": 3.04
+  },
+  "customers_2011": {
+    "identified": 4214,
+    "repeat": 2702,
+    "repeat_share_pct": 64.12,
+    "new": 1537
+  },
+  "q3": {
+    "y2010": 2125506.7,
+    "y2011": 2393969.86,
+    "change_pct": 12.63
+  },
+  "best_weekday_2010": {
+    "name": "Thursday",
+    "net": 1845375.63
+  },
+  "jumbo_bag_2011": {
+    "code": "85099B",
+    "name": "JUMBO BAG RED RETROSPOT",
+    "units": 46323
+  },
+  "lines_per_order_2011": {
+    "mean": 26.7
+  }
+}

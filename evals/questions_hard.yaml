@@ -1,0 +1,28 @@
+# The second test set: questions written to need a RULE that only the data dictionary or the
+# Skill holds. The first set (questions.yaml) turned out too easy: the tools alone scored 20 of
+# 20. These ask the same data, in the words people really use.
+#
+# What this set can show, and what it cannot: these questions were built to need the Skill. A
+# good score shows that the agent follows a written rule. It does not show that the rule is the
+# right one for a client.
+#
+# The same fields as questions.yaml, and one more:
+#   before   [[A, B]]: figure A must be in the answer, and stand before figure B if B is there
+#   value    numbers YOU counted yourself, typed here (see START_HERE.md, the drill, exercise 5)
+#
+# Two examples are written. The four marked YOURS are for you: write the question, count the
+# answer with your own SQL on data/gold/sales_lines.parquet, type it under `value`, and delete
+# the word TODO. A question that still holds TODO is skipped.
+questions:
+  # The rule: "sales" with no other word means NET sales, and it is said first.
+  - {id: sales_means_net_2010, question: "How much did we sell in 2010?", before: [[y2010.net, y2010.gross]]}
+  # The rule: a ranking led by an order that was cancelled the same day must say so.
+  - {id: cancelled_leader_dec_2011, question: "Which product sold the most units in December 2011?", any: ["cancel", "returned", "came back", "reversed"]}
+  # YOURS 1. A rule of the Skill about the PERIOD (the data ends on 9 December 2011).
+  - {id: yours_1, question: "TODO"}
+  # YOURS 2. A rule of the Skill about CHARGES (postage and fees are never part of sales).
+  - {id: yours_2, question: "TODO"}
+  # YOURS 3. A rule of the Skill about WEEKDAYS (almost nothing is invoiced on a Saturday).
+  - {id: yours_3, question: "TODO"}
+  # YOURS 4. A question the data cannot answer, asked in words the first set did not use.
+  - {id: yours_4, question: "TODO"}

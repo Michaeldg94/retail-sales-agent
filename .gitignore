@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+data/
+.env
+# the server's call logs are noise, the saved answers and the cost log are the evidence
+runs/calls*.jsonl
+runs/matrix.log

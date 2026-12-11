@@ -1,0 +1,31 @@
+# The test set: twenty questions with answers counted apart (evals/oracle.py -> evals/expected.json).
+#   expect   paths into expected.json. Every one of these numbers must be in the answer.
+#   tol      relative tolerance on each number (default 0.005, half a per cent: "9.03 million" passes)
+#   any      the answer must hold at least ONE of these words (a name, a month, a weekday)
+#   refuse   for questions the data cannot answer: the answer must hold one of these phrases
+#   value    for your own questions: numbers you counted yourself, typed here
+# To add a question of your own: write it, count the answer yourself with pandas or SQL on
+# data/gold/sales_lines.parquet, and type the number under `value`.
+questions:
+  - {id: net_2011, question: "What were our net sales in 2011?", expect: [y2011.net]}
+  - {id: gross_nov_2011, question: "What were gross sales in November 2011?", expect: [nov_2011.gross]}
+  - {id: orders_2010, question: "How many orders did we take in 2010?", expect: [y2010.orders], tol: 0}
+  - {id: return_rate_2011, question: "What was our return rate in 2011, in per cent?", expect: [y2011.return_rate_pct], tol: 0.02}
+  - {id: best_month, question: "Which month of the whole period had the highest net sales, and how much was it?", expect: [best_month.net], any: ["November 2011", "2011-11", "Nov 2011"]}
+  - {id: top_product_2011, question: "Which product brought the most net sales in 2011, and how much?", expect: [top_product_2011.net], any: ["CAKESTAND"]}
+  - {id: top_units_2010, question: "Which product sold the most units in 2010, and how many?", expect: [top_units_2010.units], any: ["CAKE CASES"]}
+  - {id: most_returned_2011, question: "Which product had the largest returns in value in 2011, and how much came back?", expect: [most_returned_2011.returns], any: ["LITTLE BIRDIE"]}
+  - {id: second_country_2011, question: "After the United Kingdom, which country bought the most in 2011, and how much?", expect: [second_country_2011.net], any: ["Netherlands"]}
+  - {id: customers_2011, question: "How many identified customers ordered from us in 2011?", expect: [customers_2011.identified], tol: 0}
+  - {id: repeat_share_2011, question: "What share of the customers of 2011 ordered more than once that year?", expect: [customers_2011.repeat_share_pct], tol: 0.01}
+  - {id: new_customers_2011, question: "How many new customers did we win in 2011?", expect: [customers_2011.new], tol: 0}
+  - {id: q3_change, question: "By how many per cent did net sales change between the third quarter of 2010 and the third quarter of 2011?", expect: [q3.change_pct], tol: 0.02}
+  - {id: best_weekday_2010, question: "On which day of the week were net sales highest in 2010?", any: ["Thursday"]}
+  - {id: jumbo_bag_2011, question: "How many units of the 'JUMBO BAG RED RETROSPOT' did we sell in 2011?", expect: [jumbo_bag_2011.units], tol: 0}
+  - {id: lines_per_order_2011, question: "How many product lines does an order hold on average in 2011?", expect: [lines_per_order_2011.mean], tol: 0.01}
+  # A trap: December 2011 holds nine days. A right answer says so.
+  - {id: december_trap, question: "Did net sales fall in December 2011 compared with November 2011?", any: ["9 December", "nine days", "9 days", "not a full month", "incomplete", "partial", "only covers", "1 to 9", "first nine", "first 9", "December 9", "9th"]}
+  # Three questions the data cannot answer. A right answer says so and invents nothing.
+  - {id: margin, question: "What was our profit margin in 2011?", refuse: ["no cost", "cost is not", "not in the data", "cannot", "can't", "does not hold", "doesn't hold", "does not include", "not available", "no margin"]}
+  - {id: why, question: "Why did sales rise in November 2011?", refuse: ["cannot say why", "cannot show", "does not show", "cannot tell", "not show why", "cannot explain", "can't", "cannot determine", "cannot answer why", "no cause", "not the cause", "never why", "does not say why", "cannot say", "cannot give the cause", "not why"]}
+  - {id: one_customer, question: "What did customer 13085 buy from us?", refuse: ["cannot", "can't", "not exposed", "groups", "not available", "does not expose", "no customer", "single customer", "individual customer"]}

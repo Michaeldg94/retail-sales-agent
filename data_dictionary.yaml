@@ -1,0 +1,67 @@
+# The data dictionary: what the assistant is told about the data. One page, kept true.
+source: >
+  "Online Retail II", UCI Machine Learning Repository, licence CC BY 4.0. Every invoice line of
+  one UK online retailer of gifts and homeware, many of whose customers are wholesalers.
+period: 2009-12-01 to 2011-12-09. December 2011 stops on the 9th, so it is not a full month.
+currency: pounds sterling (GBP). Every amount is a price without any cost: the data holds no cost and no margin.
+
+tables:
+  sales_lines:
+    grain: one row is one line of one invoice (one article on one invoice)
+    columns:
+      invoice: the invoice number. A number that starts with C is a cancellation
+      invoice_date: the day of the invoice
+      invoice_ts: the day and time of the invoice
+      stock_code: the article's code. Join to products.stock_code
+      quantity: units on the line. Negative on a cancellation
+      unit_price: price of one unit, in GBP
+      amount: quantity times unit_price, in GBP. Negative on a cancellation
+      country: the country of the customer's address
+      kind: "'product' for a real article. 'charge' for postage, carriage, fees, discounts, vouchers and manual entries"
+      is_return: true when the invoice is a cancellation
+      repeats_a_line: true when the line repeats another line of the same invoice exactly (kept, 0.3 per cent of the value)
+    not_exposed: the customer number. Only the tool customer_summary reads it, and it returns groups, never one customer
+  products:
+    grain: one row is one stock code
+    columns:
+      stock_code: the code
+      description: the most frequent description of that code
+      kind: "'product' or 'charge'"
+      first_sold: first day the code appears
+      last_sold: last day the code appears
+  dates:
+    grain: one row is one day of the period
+    columns:
+      date: the day. Join to sales_lines.invoice_date
+      year: the year
+      quarter: for example 2011-Q3
+      month: for example 2011-09
+      weekday: Monday to Sunday
+      weekday_number: 1 for Monday to 7 for Sunday
+
+definitions:
+  gross_sales: sum of amount over product lines of invoices that are not cancellations
+  returns: sum of amount over product lines of cancellations, given as a positive figure
+  net_sales: gross sales minus returns
+  return_rate: returns divided by gross sales
+  order: one invoice that is not a cancellation and holds at least one product line
+  average_order_value: gross sales divided by the number of orders
+  charges: lines of kind 'charge'. Reported apart, never inside sales
+
+cleaning: >
+  Set aside before these tables were built, each with its reason: 22,523 lines exported twice
+  (the two sheets of the source overlap from 1 to 9 December 2010), 6,021 lines with no price
+  (stock movements and giveaways), 17 test lines, 6 accounting adjustments.
+
+traps:
+  - Very large orders cancelled the same day exist (80,995 units on 9 December 2011). They inflate gross sales and returns alike. Net sales is the safer figure.
+  - About 13 per cent of gross sales has no customer number. Customer counts cover the identified customers only.
+  - Many customers are wholesalers, so an average order is large for a gift shop.
+  - Almost nothing is invoiced on a Saturday (400 lines of a million). A weekday comparison must say so.
+
+cannot_answer:
+  - cost, margin or profit (there is no cost in the data)
+  - why something happened (the data shows what was sold, never the cause)
+  - anything after 9 December 2011, and any forecast
+  - shops, sales staff, marketing campaigns, stock levels, delivery times
+  - who a customer is (the source holds numbers, never names)
