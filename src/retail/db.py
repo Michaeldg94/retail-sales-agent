@@ -1,7 +1,7 @@
 """Two sealed connections: one for the named tools, one for open queries.
 
-The tables are copied into memory, then the connection is sealed: it can read no file, reach
-no network and change no setting, whatever SQL it is given. Nothing is connected to the files
+The tables are copied into memory, then the connection is sealed: it can read no file, write
+no temporary file, reach no network and change no setting, whatever SQL it is given. Nothing is connected to the files
 on disk any more, so no statement can change THEM. The copy in memory is another matter: a
 sealed connection can still be written to. So the open query tool has its own walls on top
 (server.py, run_select): one SELECT only, and a transaction that is always rolled back.
@@ -26,7 +26,8 @@ OPEN_COLUMNS = ("invoice, invoice_date, invoice_ts, stock_code, quantity, unit_p
 
 
 def _seal(con: duckdb.DuckDBPyConnection) -> duckdb.DuckDBPyConnection:
-    con.execute("SET memory_limit = '2GB'")              # a heavy query cannot take the machine down
+    con.execute("SET memory_limit = '2GB'")              # the database stops at 2 GB of its own memory
+    con.execute("SET max_temp_directory_size = '0B'")    # and may not spill to the disk when it runs out
     con.execute("SET enable_external_access = false")    # no file of the disk, no network
     con.execute("SET lock_configuration = true")         # and none of this can be switched back
     return con

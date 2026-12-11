@@ -58,6 +58,10 @@ def main() -> None:
     y2010, y2011 = window(d, "2010-01-01", "2010-12-31"), window(d, "2011-01-01", "2011-12-09")
     expected: dict = {}
     expected["y2011"] = figures(y2011)
+    # How much of the year's returns comes from its two largest cancelled invoices. Each one
+    # cancels an order entered a few minutes before, so half of the "returns" are two corrections.
+    back_each = -y2011[y2011["back"]].groupby("invoice")["amount"].sum()
+    expected["y2011"]["two_largest_cancellations_share_pct"] = round(100 * back_each.nlargest(2).sum() / back_each.sum(), 1)
     expected["y2010"] = figures(y2010)
     expected["nov_2011"] = figures(window(d, "2011-11-01", "2011-11-30"))
     expected["dec_2011"] = figures(window(d, "2011-12-01", "2011-12-09"))

@@ -37,6 +37,8 @@ from .db import connect_full, connect_open
 from .paths import DICTIONARY, RUNS
 
 MAX_ROWS = 60
+MAX_CHARS = 100_000      # an open query may hand back at most this much text, all cells together
+NESTED = ("[", "STRUCT", "MAP", "UNION")   # marks of a column type that holds many values in one cell
 QUERY_SECONDS = float(os.environ.get("RETAIL_QUERY_SECONDS", "10"))   # an open query is stopped after this
 LOG = Path(os.environ.get("RETAIL_LOG", RUNS / "calls.jsonl"))
 
@@ -373,12 +375,18 @@ def run_select(sql: str) -> dict[str, Any]:
       1. The database's own parser must see exactly ONE statement, and its type must be SELECT.
          Looking at the first word is not enough: `WITH k AS (SELECT 1) DELETE FROM sales_lines`
          starts like a query and is a DELETE. (That hole was in the first version of this tool.
-         An independent review found it on 11 December 2026.)
+         A second AI review, independent of the first, found it on 11 December 2026.)
       2. The statement runs inside a transaction that is always rolled back.
-      3. At most 61 rows are ever fetched, whatever the query returns.
+      3. The result is small: at most 61 rows are fetched, a column that holds many values in
+         one cell (a list, a struct, a map) is refused, and so is a result of more than
+         MAX_CHARS characters. Without the last two, one row could carry the whole table.
       4. A query that runs longer than QUERY_SECONDS is stopped.
 
     Under all four, the connection is sealed (db.py): no file, no network, and no customer column.
+
+    KNOWN GAP in wall 1, found by a later AI review on 11 December 2026 and reproduced: DuckDB
+    types `WITH d AS (DELETE FROM sales_lines RETURNING *) SELECT count(*) FROM d` as a SELECT.
+    So wall 1 lets that write through, and only wall 2 undoes it. See "Known limits" in the README.
     """
     body = sql.strip().rstrip(";").strip()
     try:
@@ -398,7 +406,19 @@ def run_select(sql: str) -> dict[str, Any]:
         stopper.start()
         cursor.execute(body)
         columns = [column[0] for column in cursor.description]
-        rows = cursor.fetchmany(MAX_ROWS + 1)
+        nested = [name for name, kind, *_ in cursor.description if any(mark in str(kind) for mark in NESTED)]
+        if nested:
+            raise ToolError(f"Refused: the column {nested[0]} holds many values in one cell. "
+                            "Select plain columns, or count and sum instead.")
+        rows, size = [], 0
+        while len(rows) <= MAX_ROWS and (row := cursor.fetchone()) is not None:
+            rows.append([_plain(value) for value in row])
+            size += sum(len(str(value)) for value in rows[-1])
+            if size > MAX_CHARS:
+                raise ToolError(f"Refused: the result is longer than {MAX_CHARS:,} characters. "
+                                "Select fewer or shorter columns, or count and sum instead.")
+    except ToolError:
+        raise
     except duckdb.InterruptException as exc:
         raise ToolError(f"Stopped: the query ran longer than {QUERY_SECONDS:g} seconds. Narrow it "
                         "with a period or a filter, or use a named tool.") from exc
@@ -408,7 +428,7 @@ def run_select(sql: str) -> dict[str, Any]:
         stopper.cancel()
         with contextlib.suppress(Exception):     # an interrupted transaction is already gone
             cursor.execute("ROLLBACK")
-    return {"columns": columns, "rows": [[_plain(value) for value in row] for row in rows[:MAX_ROWS]],
+    return {"columns": columns, "rows": rows[:MAX_ROWS],
             "row_count": min(len(rows), MAX_ROWS), "truncated": len(rows) > MAX_ROWS}
 
 

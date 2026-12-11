@@ -5,9 +5,11 @@ An AI agent that answers a sales team's questions ("how much did we sell in Nove
 a client: the data first, then a safe door to it, then a written method, then the agent, and a
 test set that says how often it is right and what a right answer costs.
 
-**How it was built.** Claude Code, an AI coding assistant, wrote the code in December 2026. I
-chose the field, ran it, and checked the results. What I verified with my own hands, and when,
-is in [`MY_CHECKS.md`](MY_CHECKS.md). The rules the assistant worked under are in
+**How it was built.** Claude Code, an AI coding assistant, wrote the code and ran the
+measurements, in December 2026. Separate AI reviews, each started without the reasoning of the
+one before, then looked for what was wrong: what they found is under "Design decisions" and
+"Limits". What I verified with my own hands, and when, is in [`MY_CHECKS.md`](MY_CHECKS.md): a
+line is written there only after I did it. The rules the assistant worked under are in
 [`CLAUDE.md`](CLAUDE.md).
 
 ## The picture
@@ -40,7 +42,7 @@ is in [`MY_CHECKS.md`](MY_CHECKS.md). The rules the assistant worked under are i
 uv sync --group agents --group dev          # once: installs everything into .venv
 .venv/bin/python -m retail.pipeline         # download (45 MB, once), build, 22 checks, the gate
 .venv/bin/python -m retail.pipeline --twice # build twice and compare the tables
-.venv/bin/python -m pytest -q               # 45 tests, no model, no cost
+.venv/bin/python -m pytest -q               # 49 tests, no model, no cost
 cp .env.example .env                        # then put your Anthropic API key in .env
 .venv/bin/python -m agents.agent_langgraph "What were our net sales in 2011?"
 .venv/bin/python evals/run.py --estimate    # what a test run would cost, before you start one
@@ -54,9 +56,10 @@ To read the code, start with `src/retail/build.py` (the five decisions at its to
 
 1. **Data first.** An agent repeats whatever the table holds. The source file exports the
    invoices of 1 to 9 December 2010 twice (22,523 lines): left in, those sales would be counted
-   twice, and the agent would say it with confidence. A test proves that the two copies are
-   identical, line for line, before one is set aside. Every line set aside keeps its reason
-   (`data/gold/rejected_lines.parquet`).
+   twice, and the agent would say it with confidence. A test (`tests/test_data.py`) shows that
+   in this file the two copies are identical, line for line. The build sets the first copy
+   aside by invoice number and does not compare (see Limits). Every line set aside keeps its
+   reason (`data/gold/rejected_lines.parquet`).
 2. **A gate, not a hope.** `python -m retail.pipeline` writes the verdict of the 22 checks and a
    fingerprint of each table. The server refuses to start on a build that failed, on an empty
    table, or on a table file that changed after it was checked.
@@ -64,12 +67,16 @@ To read the code, start with `src/retail/build.py` (the five decisions at its to
    seven named tools cover what a sales team asks every week. One open query tool covers the
    rest.
 4. **The open query tool sits behind four walls.** The database's own parser must see exactly
-   one statement of type SELECT. It runs in a transaction that is always rolled back. At most
-   61 rows are fetched. It is stopped after ten seconds. Under them, the connection can reach
-   no file and no network, and its copy of the data has no customer number at all.
-   **The first version had one wall, and it had a hole:** it looked at the first word, so
-   `WITH k AS (SELECT 1) DELETE FROM sales_lines` went through. An independent review found it.
-   Eleven attack tests now cover it (`tests/test_server.py`).
+   one statement of type SELECT. It runs in a transaction that is always rolled back. The
+   result is small: at most 61 rows are fetched, a cell that holds a list is refused, and so
+   is a result of more than 100,000 characters. It is stopped after ten seconds. Under them,
+   the connection can read no file, write no temporary file and reach no network, and its copy
+   of the data has no customer number at all.
+   **Two faults were found in it, both by AI reviews, on 11 December 2026.** In the first
+   version the only guard against writing was a look at the first word, so
+   `WITH k AS (SELECT 1) DELETE FROM sales_lines` went through. That one is closed, and attack
+   tests cover it (`tests/test_server.py`). The second is still open: see the first line of
+   "Limits".
 5. **Errors are sentences the model can act on.** "by must be one of: month, quarter,
    weekday. You sent 'day'." A model can then correct itself on the next call.
 6. **The Skill is the method, the server is the access.** The Skill says that "sales" means net
@@ -94,8 +101,10 @@ folders are not in this repository: the pipeline downloads the file.
 
 ## Results
 
-Runs of 11 December 2026: twenty questions, one fresh run for each, 15 runs, 5.59 US dollars
-in all. `python evals/run.py --report` prints this table from the saved answers.
+Runs of 11 December 2026: twenty questions, one fresh run for each, 15 runs. The cost log comes
+to 5.59 US dollars: the fifteen runs, a few test calls and one recorded session. It is an
+estimate from the token counts and the price list, not the bill.
+`python evals/run.py --report` prints this table from the saved answers.
 
 | Agent | Given | Model | Right | Tool calls | Seconds | USD | Cents per right answer | Missed |
 |---|---|---|---|---|---|---|---|---|
@@ -136,6 +145,31 @@ What the table says:
 
 ## Limits, said plainly
 
+- **Open: a write hidden in a `WITH` clause passes the first wall of the open query tool.**
+  DuckDB types `WITH d AS (DELETE FROM sales_lines RETURNING *) SELECT count(*) FROM d` as a
+  SELECT, so the parser check lets it through. The rollback undoes it, and the data on disk is
+  never touched, but one wall is not doing its job. An AI review found it on 11 December 2026.
+  The cure is to start the transaction read-only, with the attack test written first.
+- **A group can hold one customer.** The named tools return groups, never a customer number.
+  But in 2011 eight countries have a single identified customer, so a row of `sales_by_country`
+  for one of them is one customer's year. A minimum group size is not built.
+- **Most of the 22 checks test the build, not the source.** They prove that the tables keep
+  their own rules: one row per key, signs, amounts, links between tables. They would not catch
+  a wrong rule. No check compares the money that came in with the money kept and set aside,
+  and none tests that a line set aside really meets its reason. The proof that the two exported
+  copies are identical is a test, not a check, so a new file with a different overlap would
+  pass the gate.
+- **A cancellation counts as a return, and two cancellations weigh half.** Two very large
+  orders of 2011 were each cancelled within minutes. Together they are 53.3 per cent of that
+  year's returns (`tests/test_server.py` counts it). The return rate of 4.9 per cent is mostly
+  those two corrections. The Skill warns about them. The test questions do not ask for the
+  warning.
+- **The expected answers share the build's definitions.** They are counted by other code, from
+  the raw file, but the same assistant wrote both from the same rules. A wrong rule would pass
+  both.
+- **The gate catches an accident, not tampering.** It refuses a table that changed after it
+  was checked. It would not stop someone who also rewrote the record beside the tables. And a
+  failed build has already overwritten yesterday's good tables.
 - **It is a full rebuild, not a nightly load.** The build rewrites the four tables from the raw
   file each time. That is why it is safe to run again. Adding tonight's file to yesterday's
   tables (new lines, a file sent twice, a line that arrives late) is not built.
@@ -144,10 +178,14 @@ What the table says:
   and wrong for a live one.
 - **The scorer checks that the right figure is in the answer.** A right figure beside a wrong
   one still passes, unless the question says which must come first. So the score says "the
-  right number was found", not "nothing wrong was said".
+  right number was found", not "nothing wrong was said". On the December question it checks
+  that the answer names the nine days, not whether it says that sales rose or fell. A refusal
+  passes on a phrase, and the list of phrases was widened once after reading the answers.
 - Twenty questions are a test set, not a proof, and nearly every run got them all: they were
   easy. `evals/questions_hard.yaml` is a second set written to need the Skill's rules.
 - One run per question. The same question can take another path on another run.
+- "New customers" counts everyone of December 2009 as new, because the file starts that month.
+- The memory limit bounds the database, not the Python process around it.
 - Three of the four agents are tested with a scripted model in `tests/` (the loop, the tools,
   the pause, the stop). The LlamaIndex agent is not.
 - What a client would still need: logins, so that each tool runs with the rights of the person

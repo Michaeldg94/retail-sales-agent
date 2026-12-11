@@ -4,7 +4,8 @@
     "returns": 461116.32,
     "net": 9032384.97,
     "orders": 18223,
-    "return_rate_pct": 4.86
+    "return_rate_pct": 4.86,
+    "two_largest_cancellations_share_pct": 53.3
   },
   "y2010": {
     "gross": 9406335.43,

@@ -88,7 +88,7 @@ def test_find_product_then_sql(bridge, expected):
     ("SELECT * FROM customers LIMIT 1", "customers"),
     ("COPY sales_lines TO '/tmp/out.csv'", "only a SELECT"),
     # The three below start like a query and are not one. The first version of run_select looked
-    # only at the first word and let all three through (found by an independent review, 11 Dec 2026).
+    # only at the first word and let all three through (found by a second AI review, 11 Dec 2026).
     ("WITH k AS (SELECT 1) DELETE FROM sales_lines", "this statement is a DELETE"),
     ("WITH k AS (SELECT 1) UPDATE sales_lines SET amount = 0", "this statement is a UPDATE"),
     ("WITH k AS (SELECT 1) INSERT INTO sales_lines SELECT * FROM sales_lines LIMIT 1", "this statement is a INSERT"),
@@ -116,6 +116,32 @@ def test_a_runaway_query_is_stopped(bridge):
 def test_a_large_result_is_cut_to_sixty_rows(bridge):
     result = call(bridge, "run_select", sql="SELECT stock_code FROM products ORDER BY 1")
     assert result["row_count"] == 60 and result["truncated"] is True
+
+
+def test_two_cancelled_orders_make_half_of_the_returns(bridge, expected):
+    """A definition to say aloud: a cancellation counts as a return, and two cancellations weigh half."""
+    sql = ("WITH r AS (SELECT invoice, -sum(amount) AS back FROM sales_lines WHERE is_return AND kind = 'product' "
+           "AND invoice_date BETWEEN DATE '2011-01-01' AND DATE '2011-12-09' GROUP BY invoice) "
+           "SELECT round(100 * (SELECT sum(back) FROM (SELECT back FROM r ORDER BY back DESC LIMIT 2)) / sum(back), 1) FROM r")
+    assert call(bridge, "run_select", sql=sql)["rows"][0][0] == expected["y2011"]["two_largest_cancellations_share_pct"]
+
+
+def test_a_cell_that_holds_many_values_is_refused(bridge):
+    """Sixty rows is no limit if one cell can hold a list of a million values."""
+    text, is_error = bridge.call("run_select", {"sql": "SELECT list(invoice) AS every_invoice FROM sales_lines"})
+    assert is_error and "many values in one cell" in text
+
+
+def test_a_result_that_is_too_long_is_refused(bridge):
+    text, is_error = bridge.call("run_select", {"sql": "SELECT repeat('x', 200000) AS long_text"})
+    assert is_error and "longer than 100,000 characters" in text
+    assert call(bridge, "run_select", sql="SELECT 1 AS still_alive")["rows"] == [[1]]
+
+
+def test_no_temporary_file_may_be_written(bridge):
+    """A query that runs out of memory fails. It may not spill to the disk instead."""
+    rows = call(bridge, "run_select", sql="SELECT current_setting('max_temp_directory_size')")["rows"]
+    assert rows == [["0 bytes"]]
 
 
 def test_errors_tell_the_model_what_to_do(bridge):

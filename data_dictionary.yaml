@@ -20,7 +20,7 @@ tables:
       kind: "'product' for a real article. 'charge' for postage, carriage, fees, discounts, vouchers and manual entries"
       is_return: true when the invoice is a cancellation
       repeats_a_line: true when the line repeats another line of the same invoice exactly (kept, 0.3 per cent of the value)
-    not_exposed: the customer number. Only the tool customer_summary reads it, and it returns groups, never one customer
+    not_exposed: the customer number. The named tools use it only to count customers and to group them. They return groups, and a group can be small
   products:
     grain: one row is one stock code
     columns:
