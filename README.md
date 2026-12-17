@@ -42,7 +42,7 @@ line is written there only after I did it. The rules the assistant worked under 
 uv sync --group agents --group dev          # once: installs everything into .venv
 .venv/bin/python -m retail.pipeline         # download (45 MB, once), build, 22 checks, the gate
 .venv/bin/python -m retail.pipeline --twice # build twice and compare the tables
-.venv/bin/python -m pytest -q               # 49 tests, no model, no cost
+.venv/bin/python -m pytest -q               # 50 tests, no model, no cost
 cp .env.example .env                        # then put your Anthropic API key in .env
 .venv/bin/python -m agents.agent_langgraph "What were our net sales in 2011?"
 .venv/bin/python evals/run.py --estimate    # what a test run would cost, before you start one
