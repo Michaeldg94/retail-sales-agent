@@ -7,7 +7,7 @@ it. These are the rules it was built under. They hold for any assistant that wor
 
 ```
 .venv/bin/ruff check .
-.venv/bin/python -m retail.pipeline      # the 22 checks and the gate
+.venv/bin/python -m retail.pipeline      # the 23 checks and the gate
 .venv/bin/python -m pytest -q
 ```
 

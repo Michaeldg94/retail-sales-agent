@@ -64,6 +64,8 @@ CHECKS: list[tuple[str, str]] = [
      "SELECT abs(count(*) - (datediff('day', min(date), max(date)) + 1)) + (count(*) - count(DISTINCT date)) FROM dates"),
     ("every invoice day is in dates",
      "SELECT count(*) FROM sales s ANTI JOIN dates d ON d.date = s.invoice_date"),
+    ("every line set aside for no price really has no price",
+     "SELECT count(*) FROM rejected WHERE reason = 'no price' AND unit_price > 0"),
 ]
 
 

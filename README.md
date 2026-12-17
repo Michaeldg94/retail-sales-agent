@@ -17,7 +17,7 @@ line is written there only after I did it. The rules the assistant worked under 
 ```
  public sales file      build           four clean tables       MCP server            agent               answer
  (1,067,371 lines) ---> 5 decisions --> sales_lines, products, --> 8 tools,       --> by hand         --> a figure, its period,
-                        22 checks       customers, dates           read-only,         LangGraph  (*)      the orders it rests on
+                        23 checks       customers, dates           read-only,         LangGraph  (*)      the orders it rests on
                         THE GATE        + a data dictionary        every call         code agent          measured on 20
                                                                    logged             LlamaIndex          questions
                                                                        ^
@@ -29,7 +29,7 @@ line is written there only after I did it. The rules the assistant worked under 
 
 | Layer | Where | In one sentence |
 |---|---|---|
-| Data | `src/retail/ingest.py`, `build.py`, `checks.py`, `pipeline.py` | The raw file is kept as served, five written decisions turn it into four tables, 22 checks run on them, and a gate lets nothing read a build that failed |
+| Data | `src/retail/ingest.py`, `build.py`, `checks.py`, `pipeline.py` | The raw file is kept as served, five written decisions turn it into four tables, 23 checks run on them, and a gate lets nothing read a build that failed |
 | Description | `data_dictionary.yaml` | What one row is, the definitions, the traps, and what the data cannot answer |
 | Access | `src/retail/server.py`, `db.py` | An MCP server: tools named after the questions people ask, and one open query tool behind four walls |
 | Method | `.claude/skills/retail-sales-analyst/` | A Skill: the procedure, the definitions, the shape of an answer, what to refuse |
@@ -40,7 +40,7 @@ line is written there only after I did it. The rules the assistant worked under 
 
 ```
 uv sync --group agents --group dev          # once: installs everything into .venv
-.venv/bin/python -m retail.pipeline         # download (45 MB, once), build, 22 checks, the gate
+.venv/bin/python -m retail.pipeline         # download (45 MB, once), build, 23 checks, the gate
 .venv/bin/python -m retail.pipeline --twice # build twice and compare the tables
 .venv/bin/python -m pytest -q               # 50 tests, no model, no cost
 cp .env.example .env                        # then put your Anthropic API key in .env
@@ -60,7 +60,7 @@ To read the code, start with `src/retail/build.py` (the five decisions at its to
    in this file the two copies are identical, line for line. The build sets the first copy
    aside by invoice number and does not compare (see Limits). Every line set aside keeps its
    reason (`data/gold/rejected_lines.parquet`).
-2. **A gate, not a hope.** `python -m retail.pipeline` writes the verdict of the 22 checks and a
+2. **A gate, not a hope.** `python -m retail.pipeline` writes the verdict of the 23 checks and a
    fingerprint of each table. The server refuses to start on a build that failed, on an empty
    table, or on a table file that changed after it was checked.
 3. **Tools follow questions, not tables.** `sales_summary`, `top_products`, `sales_by_country`:
@@ -148,7 +148,7 @@ What the table says:
 - **A group can hold one customer.** The named tools return groups, never a customer number.
   But in 2011 eight countries have a single identified customer, so a row of `sales_by_country`
   for one of them is one customer's year. A minimum group size is not built.
-- **Most of the 22 checks test the build, not the source.** They prove that the tables keep
+- **Most of the 23 checks test the build, not the source.** They prove that the tables keep
   their own rules: one row per key, signs, amounts, links between tables. They would not catch
   a wrong rule. No check compares the money that came in with the money kept and set aside,
   and none tests that a line set aside really meets its reason. The proof that the two exported
@@ -168,7 +168,7 @@ What the table says:
 - **It is a full rebuild, not a nightly load.** The build rewrites the four tables from the raw
   file each time. That is why it is safe to run again. Adding tonight's file to yesterday's
   tables (new lines, a file sent twice, a line that arrives late) is not built.
-- **Two of the 22 checks describe this one file**: its period, and its 25 months. The gate
+- **Two of the 23 checks describe this one file**: its period, and its 25 months. The gate
   would refuse next month's file until they are changed. That is deliberate for a fixed file
   and wrong for a live one.
 - **The scorer checks that the right figure is in the answer.** A right figure beside a wrong

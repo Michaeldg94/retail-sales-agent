@@ -6,9 +6,9 @@ This list is mine. Claude Code wrote the code of this project. Each line below i
 |----|----|----|
 | 16 Dec 2026 | I can draw the flow from the raw file to an answer, with its five numbers, in English and Spanish | on paper, from memory, 90 seconds |
 | 16 Dec 2026 | The 22,523 lines exported twice are really there: 1,088 invoices appear in both sheets, with 22,523 lines in each | two queries I ran on `raw` (below) |
-| 16 Dec 2026 | A full rebuild is safe to run again | `.venv/bin/python -m retail.pipeline --twice`: four tables, identical |
-|  | The gate refuses a bad build | I broke a rule in `src/retail/build.py`, ran the pipeline, read which check failed, restored the rule |
-|  | A check of my own, the 23rd, and the proof that it can fail | added to `src/retail/checks.py`: |
+| 17 Dec 2026 | A full rebuild is safe to run again | `.venv/bin/python -m retail.pipeline --twice`: four tables, identical |
+| 17 Dec 2026 | The gate refuses a bad build | I broke a rule in `src/retail/build.py`, ran the pipeline, read which check failed, restored the rule |
+| 17 Dec 2026 | A check of my own, the 23rd, and the proof that it can fail | added to `src/retail/checks.py`: every line set aside for no price really has no price. With the rule at < 1, it failed on 204,499 rows.  |
 | 17 Dec 2026 | The write hidden in a `WITH` clause: seen, tested, closed | the attack line I added to `tests/test_server.py` failed, then `BEGIN TRANSACTION READ ONLY`, then all tests passed |
 | 16 Dec 2026 | Two cancelled orders are more than half of the 2011 returns: 53.3% | queries I ran on `sales` (below) |
 |  | Four test questions of my own | written in `evals/questions_hard.yaml`, each answer counted with my own SQL (below) |
