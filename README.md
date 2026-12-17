@@ -5,8 +5,8 @@ An AI agent that answers a sales team's questions ("how much did we sell in Nove
 a client: the data first, then a safe door to it, then a written method, then the agent, and a
 test set that says how often it is right and what a right answer costs.
 
-**How it was built.** Claude Code, an AI coding assistant, wrote the code and ran the
-measurements, in December 2026. Separate AI reviews, each started without the reasoning of the
+**How it was built.** Claude Code, an AI coding assistant, wrote the code and most of this
+README, and ran the measurements, in December 2026. Separate AI reviews, each started without the reasoning of the
 one before, then looked for what was wrong: what they found is under "Design decisions" and
 "Limits". What I verified with my own hands, and when, is in [`MY_CHECKS.md`](MY_CHECKS.md): a
 line is written there only after I did it. The rules the assistant worked under are in
@@ -38,19 +38,74 @@ line is written there only after I did it. The rules the assistant worked under 
 
 ## Run it
 
+It needs [uv](https://docs.astral.sh/uv/) and Python 3.12 (uv fetches it if it is missing).
+The first install downloads about 1 GB of libraries.
+
 ```
-uv sync --group agents --group dev          # once: installs everything into .venv
+# Free: no key, no model, no cost
+uv sync --group agents --group dev --group gui   # once: installs everything into .venv
 .venv/bin/python -m retail.pipeline         # download (45 MB, once), build, 23 checks, the gate
 .venv/bin/python -m retail.pipeline --twice # build twice and compare the tables
-.venv/bin/python -m pytest -q               # 50 tests, no model, no cost
+.venv/bin/python -m pytest -q               # 75 tests, no model, no cost
+.venv/bin/python demo.py --replay reference # a saved session: no key and no network needed
+.venv/bin/python evals/run.py --estimate    # what a test run would cost, before you start one
+.venv/bin/streamlit run app.py              # the page in the browser (below); its replay is free
+
+# Paid: these call a model and need your own key
 cp .env.example .env                        # then put your Anthropic API key in .env
 .venv/bin/python -m agents.agent_langgraph "What were our net sales in 2011?"
-.venv/bin/python evals/run.py --estimate    # what a test run would cost, before you start one
-.venv/bin/python demo.py --replay reference # a saved session: no key and no network needed
 ```
+
+`runs/cost.jsonl` is this project's own cost log, and it is in the repository as evidence: a
+fresh copy starts with what was already spent here (5.60 US dollars), counted against the limit
+of 30. Delete the file to start from zero, or set `RETAIL_BUDGET_USD` in `.env`.
 
 To read the code, start with `src/retail/build.py` (the five decisions at its top), then
 `src/retail/server.py` (`run_select` and its four walls), then `agents/agent_by_hand.py`.
+
+## A page for people who do not use a terminal
+
+![The page: a question, a request for approval in plain words, the answer](docs/page.png)
+
+```
+.venv/bin/streamlit run app.py              # then open http://localhost:8501
+```
+
+`app.py` puts the LangGraph agent behind a question box (Streamlit). It adds no power: the data
+still comes only through the MCP server. Somebody still has to start the page from a terminal,
+once; after that, the person who asks needs only the browser. Only this computer can open the
+page (`.streamlit/config.toml`, and the page refuses to draw anywhere else). In live mode the
+question and the tool results go to Anthropic's API, as they do from the terminal.
+
+On the left, "Replay a saved session" plays a file of `runs/` with no key and no network:
+`http://localhost:8501/?session=page` is the session of the picture. Claude Code recorded it on
+17 December 2026 with a script that asked the three questions through the page and clicked
+Approve, and the page says so on the card.
+
+What the page changes is the approval. In the terminal the agent shows SQL and waits for a
+yes, and a sales manager cannot judge SQL: the approval becomes a rubber stamp. The page shows
+the request three ways (`agents/approval.py`):
+
+- **In plain words**: one or two sentences written by the smallest model from the finished
+  query (one more short call, logged in `runs/cost.jsonl` as `explainer`). A model wrote them,
+  so they can be wrong, and the page says so.
+- **What the query itself says**: the tables it reads and the columns it names, taken from the
+  tree the database's parser makes of the query. No model is involved. The same tree shows a
+  `DELETE` hidden in a `WITH` clause or a file given where a table goes, and the page marks
+  both in red.
+- **The SQL**, folded away, for those who read it.
+
+Whatever is clicked, the walls of `run_select` hold. The approval is about whether the query
+is the right one to run, not about protection.
+
+**Who did what.** The question was mine: how would somebody with no Python and no SQL use
+this, and what can they approve if they cannot read the query? Claude Code proposed this
+answer and wrote the page, `agents/approval.py` and their tests, on 17 December 2026. Three
+independent AI reviews then read it the same day, and a fourth read the fixes. They found
+that a second click arriving late could approve a query nobody had read, that a step named
+like a table hid that table from the facts (the fourth review: also when written in capital
+letters), that a file given as a table was shown as a table, and that a name could carry
+Markdown out of its box. Each is fixed, with a test.
 
 ## Design decisions
 
@@ -68,15 +123,17 @@ To read the code, start with `src/retail/build.py` (the five decisions at its to
    rest.
 4. **The open query tool sits behind four walls.** The database's own parser must see exactly
    one statement of type SELECT. It runs in a read-only transaction that is always rolled back. The
-   result is small: at most 61 rows are fetched, a cell that holds a list is refused, and so
+   result is small: at most 60 rows come back, a cell that holds a list is refused, and so
    is a result of more than 100,000 characters. It is stopped after ten seconds. Under them,
    the connection can read no file, write no temporary file and reach no network, and its copy
    of the data has no customer number at all.
    **Two faults were found in it, both by AI reviews, on 11 December 2026.** In the first
    version the only guard against writing was a look at the first word, so
    `WITH k AS (SELECT 1) DELETE FROM sales_lines` went through. That one is closed, and attack
-   tests cover it (`tests/test_server.py`). The second, a delete hidden inside a `WITH` clause, I closed on 17 December 2026: the attack
-   test first, then a read-only transaction.
+   tests cover it (`tests/test_server.py`). The second is a delete placed inside a `WITH` step
+   that hands its rows to a SELECT (`WITH d AS (DELETE ... RETURNING *) SELECT ...`): the
+   database calls the whole statement a SELECT. I closed it on 17 December 2026: the attack test
+   first, then a read-only transaction.
 5. **Errors are sentences the model can act on.** "by must be one of: month, quarter,
    weekday. You sent 'day'." A model can then correct itself on the next call.
 6. **The Skill is the method, the server is the access.** The Skill says that "sales" means net
@@ -87,6 +144,7 @@ To read the code, start with `src/retail/build.py` (the five decisions at its to
    and Skill run under LangGraph, a code agent (smolagents) and LlamaIndex without a change.
 8. **A person can approve an open query.** Started with `--approval ask`, the LangGraph agent
    stops before `run_select`, saves its state and waits for a yes. The test runs do not pause.
+   In the page (`app.py`) the same pause is a card with two buttons.
 9. **Measured, with the bill.** Expected answers come from pandas on the raw file, by other
    code than the server's. The table reports right answers, tool calls, seconds and cents per
    right answer, per agent, per set-up and per model.
@@ -103,8 +161,10 @@ folders are not in this repository: the pipeline downloads the file.
 
 Runs of 11 December 2026: twenty questions, one fresh run for each, 15 runs. The cost log comes
 to 5.59 US dollars: the fifteen runs, a few test calls and one recorded session. It is an
-estimate from the token counts and the price list, not the bill.
-`python evals/run.py --report` prints this table from the saved answers.
+estimate from the token counts and the price list, not the bill. (The calls of 17 December,
+through the terminal and the page, add under two cents.)
+`python evals/run.py --report` prints the same figures from the saved answers, with the cost of
+a right answer in dollars.
 
 | Agent | Given | Model | Right | Tool calls | Seconds | USD | Cents per right answer | Missed |
 |---|---|---|---|---|---|---|---|---|
@@ -145,6 +205,15 @@ What the table says:
 
 ## Limits, said plainly
 
+- **A right table does not make a right sentence.** On 17 December 2026, in a first session
+  recorded through the page, the smallest model wrote that six hours hold "about 70%" of the
+  orders. The rows it had just read give 78 per cent. The agent's last step checks that an
+  answer holds a figure, not that the figure is the one in the rows. The twenty test questions
+  did not catch it: they score the figure asked for, not the sentences around it.
+- **The page explains a query with a model, and has no login.** The sentence in plain words
+  can be wrong or incomplete. The facts beside it are the parser's, but they name tables and
+  columns, not meaning: a wrong filter or a wrong period would not show in them. And the page
+  is a local tool for one person: nothing in it says who may ask what.
 - **A group can hold one customer.** The named tools return groups, never a customer number.
   But in 2011 eight countries have a single identified customer, so a row of `sales_by_country`
   for one of them is one customer's year. A minimum group size is not built.
@@ -177,7 +246,8 @@ What the table says:
   that the answer names the nine days, not whether it says that sales rose or fell. A refusal
   passes on a phrase, and the list of phrases was widened once after reading the answers.
 - Twenty questions are a test set, not a proof, and nearly every run got them all: they were
-  easy. `evals/questions_hard.yaml` is a second set written to need the Skill's rules.
+  easy. `evals/questions_hard.yaml` is the start of a second set meant to need the Skill's rules: two
+  example questions and four empty slots. It has not been run.
 - One run per question. The same question can take another path on another run.
 - "New customers" counts everyone of December 2009 as new, because the file starts that month.
 - The memory limit bounds the database, not the Python process around it.
