@@ -26,6 +26,8 @@ agents = [
     "llama-index-tools-mcp>=0.7",
     "llama-index-llms-anthropic>=0.13",
 ]
+# The page for people who do not use a terminal (app.py).
+gui = ["streamlit>=1.60"]
 
 [build-system]
 requires = ["hatchling"]

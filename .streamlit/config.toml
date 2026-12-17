@@ -1,0 +1,7 @@
+# The page (app.py) is a local tool: it answers on this computer only, and sends no usage statistics.
+[server]
+address = "localhost"
+headless = true
+
+[browser]
+gatherUsageStats = false
