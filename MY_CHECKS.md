@@ -11,7 +11,6 @@ This list is mine. Claude Code wrote the code of this project. Each line below i
 | 17 Dec 2026 | A check of my own, the 23rd, and the proof that it can fail | added to `src/retail/checks.py`: every line set aside for no price really has no price. With the rule at < 1, it failed on 204,499 rows.  |
 | 17 Dec 2026 | The write hidden in a `WITH` clause: seen, tested, closed | the attack line I added to `tests/test_server.py` failed, then `BEGIN TRANSACTION READ ONLY`, then all tests passed |
 | 16 Dec 2026 | Two cancelled orders are more than half of the 2011 returns: 53.3% | queries I ran on `sales` (below) |
-|  | Four test questions of my own | written in `evals/questions_hard.yaml`, each answer counted with my own SQL (below) |
 
 ## My queries
 
@@ -39,4 +38,11 @@ Result: C581484 (9 Dec 2011, 09:27, -168,469.60) cancels order 581483, entered a
 
 ## What I changed
 
-One line for each commit of mine.
+One line for each commit of mine. My commits are the ones with no co-author line: `git log` shows them.
+
+| Date | Commit | What it is |
+|---|---|---|
+| 17 Dec 2026 | `f8fad93` | My checks: the flow, the 22,523 lines exported twice, the two cancelled orders |
+| 17 Dec 2026 | `835d770` | I closed the write hidden in a `WITH` clause: the attack test first, then a read-only transaction |
+| 17 Dec 2026 | `c01f2f6` | The README says 50 tests, with my attack test |
+| 17 Dec 2026 | `587736b` | My 23rd check: every line set aside for no price really has no price, and the proof it can fail |
