@@ -145,3 +145,21 @@ def test_the_page_refuses_to_draw_when_other_computers_could_open_it(monkeypatch
     page.run()
     text = shown(page)
     assert "it must answer on this computer only" in text and "9,032,385" not in text
+
+
+def test_a_series_from_a_tool_is_drawn_under_the_answer_from_the_tools_own_rows(live):
+    months = ("sales_by_period", {"start": "2011-09-01", "end": "2011-12-09", "by": "month"})
+    page = live([step_tools(months), step_text("Net sales were highest in November 2011: GBP 1,432,734.99.")])
+    page.chat_input[0].set_value("Net sales by month this autumn?").run()
+    assert not page.exception
+    chart = page.session_state["history"][0]["charts"][0]
+    assert chart["tool"] == "sales_by_period" and ["2011-11", 1432734.99] in chart["points"]
+    assert "No model chose these numbers." in shown(page) and "2011-12" in shown(page)
+
+
+@pytest.mark.parametrize("name", sorted(path.stem.removeprefix("recorded_") for path in (ROOT / "runs").glob("recorded_*.jsonl")))
+def test_every_saved_session_replays(name):
+    page = AppTest.from_file(str(ROOT / "app.py"), default_timeout=120)
+    page.query_params["session"] = name
+    page.run()
+    assert not page.exception and "There is no saved session" not in shown(page)

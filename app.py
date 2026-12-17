@@ -26,6 +26,7 @@ import sys
 import warnings
 from pathlib import Path
 
+import pandas as pd
 import streamlit as st
 from streamlit import runtime
 
@@ -33,7 +34,7 @@ warnings.filterwarnings("ignore")
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
-from agents import approval, common
+from agents import approval, charts, common
 from agents.agent_langgraph import Session
 from agents.mcp_bridge import Bridge
 
@@ -72,6 +73,22 @@ KNOWN_TABLES = approval.dictionary_tables((ROOT / "data_dictionary.yaml").read_t
 def shared_bridge() -> Bridge:
     """One MCP server for the page, started once. It refuses to start if the gate is closed."""
     return Bridge("skill")
+
+
+class Listening:
+    """The bridge to the server, with an ear. The agent keeps only the start of a long tool result.
+    The chart needs all of it, so every result that passes is also kept here, whole."""
+
+    def __init__(self, bridge) -> None:
+        self._bridge, self.heard = bridge, []
+
+    def __getattr__(self, name):
+        return getattr(self._bridge, name)
+
+    def call(self, name: str, arguments: dict) -> tuple[str, bool]:
+        text, is_error = self._bridge.call(name, arguments)
+        self.heard.append((name, arguments, text, is_error))
+        return text, is_error
 
 
 def times(count: int, one: str, many: str) -> str:
@@ -158,6 +175,22 @@ def draw_request(request: dict, live: bool = False) -> None:
             st.markdown("**No decision is written in this saved file.**")
 
 
+def draw_chart(chart: dict) -> None:
+    """Bars drawn from the rows a tool returned (agents/charts.py). No model chose what is here."""
+    try:
+        frame = pd.DataFrame(chart["points"], columns=["label", "value"])
+        wide = max(len(label) for label in frame["label"]) > 12        # long names read better on the side
+        st.bar_chart(frame, x="label", y="value", x_label=chart["label"], y_label=chart["value"],
+                     sort=False, horizontal=wide)
+    except Exception:  # noqa: BLE001  (a chart that cannot be drawn must not take the answer with it)
+        st.caption("A chart could not be drawn for this answer.")
+        return
+    st.caption("Drawn by the page from the rows that " + approval.code_span(chart["tool"]) + " returned: "
+               + approval.code_span(chart["value"]) + (" (GBP)" if chart.get("money") else "") + " by "
+               + approval.code_span(chart["label"]) + (f", {chart['period']}" if chart.get("period") else "")
+               + ". No model chose these numbers. " + approval.plain(chart.get("note", "")))
+
+
 def draw_record(record: dict) -> None:
     with st.chat_message("user"):
         st.markdown(approval.plain(record["question"]))
@@ -165,6 +198,8 @@ def draw_record(record: dict) -> None:
         draw_request(request)
     with st.chat_message("assistant"):
         st.markdown(approval.plain(record["answer"]))
+        for chart in record.get("charts", []):
+            draw_chart(chart)
         with st.expander("How it got there"):
             draw_steps(record["tool_calls"])
             st.caption(f"{MODELS.get(record['model'], record['model'])}, {times(record['model_calls'], 'call', 'calls')} "
@@ -192,8 +227,8 @@ def start(question: str, model: str) -> bool:
     state = st.session_state
     try:
         with st.spinner("Working..."):
-            state.session = Session(question, model=model, approval="ask", llm=state.get("llm"),
-                                    bridge=state.get("bridge") or shared_bridge())
+            state.ears = Listening(state.get("bridge") or shared_bridge())
+            state.session = Session(question, model=model, approval="ask", llm=state.get("llm"), bridge=state.ears)
             state.requests = []
             settle()
         return True
@@ -219,7 +254,7 @@ def settle() -> None:
         state.request = {"card": state.card, "sql": sql, "words": words,
                          "facts": approval.query_facts(sql, KNOWN_TABLES), "decision": None}
         return
-    record = {**session.record, "requests": state.requests}
+    record = {**session.record, "requests": state.requests, "charts": charts.charts_of(state.ears.heard)}
     state.history.append(record)
     state.session = state.request = None
     if state.get("save_as"):
