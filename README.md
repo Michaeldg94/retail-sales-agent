@@ -46,7 +46,7 @@ The first install downloads about 1 GB of libraries.
 uv sync --group agents --group dev --group gui   # once: installs everything into .venv
 .venv/bin/python -m retail.pipeline         # download (45 MB, once), build, 23 checks, the gate
 .venv/bin/python -m retail.pipeline --twice # build twice and compare the tables
-.venv/bin/python -m pytest -q               # 75 tests, no model, no cost
+.venv/bin/python -m pytest -q               # 87 tests, no model, no cost
 .venv/bin/python demo.py --replay reference # a saved session: no key and no network needed
 .venv/bin/python evals/run.py --estimate    # what a test run would cost, before you start one
 .venv/bin/streamlit run app.py              # the page in the browser (below); its replay is free
@@ -65,7 +65,7 @@ To read the code, start with `src/retail/build.py` (the five decisions at its to
 
 ## A page for people who do not use a terminal
 
-![The page: a question, a request for approval in plain words, the answer](docs/page.png)
+![The page: an answer with a chart, a request for approval in plain words, an honest refusal](docs/page.png)
 
 ```
 .venv/bin/streamlit run app.py              # then open http://localhost:8501
@@ -98,6 +98,18 @@ the request three ways (`agents/approval.py`):
 Whatever is clicked, the walls of `run_select` hold. The approval is about whether the query
 is the right one to run, not about protection.
 
+**A chart, drawn from the tool's rows.** When a tool returns a series (sales month by month,
+the top products, the countries, or an open query whose first column can label the bars), the
+page draws it under the answer (`agents/charts.py`). No model chooses what is drawn or which
+numbers go in: the rules are fixed, and the caption names the tool and the column. A month that
+is not complete is said under the chart. One figure, two rows, a result cut short or weekdays
+counted over a few days are not drawn. When a model tries a query, gives it up and writes
+another, only the last one is drawn. The reason for all this is the limit written below: a
+sentence can drift from the rows it was written from, and a chart made from those rows cannot.
+In the picture, the model writes that activity "starts at 9:00", and the bars show about a
+thousand orders in the hour before. An independent AI review read the chart's first version
+and found five ways it could mislead or break: each is fixed, with a test.
+
 **Who did what.** The question was mine: how would somebody with no Python and no SQL use
 this, and what can they approve if they cannot read the query? Claude Code proposed this
 answer and wrote the page, `agents/approval.py` and their tests, on 17 December 2026. Three
@@ -105,7 +117,8 @@ independent AI reviews then read it the same day, and a fourth read the fixes. T
 that a second click arriving late could approve a query nobody had read, that a step named
 like a table hid that table from the facts (the fourth review: also when written in capital
 letters), that a file given as a table was shown as a table, and that a name could carry
-Markdown out of its box. Each is fixed, with a test.
+Markdown out of its box. Each is fixed, with a test. The chart came the same afternoon, after
+another question of mine (can it draw figures?), and Claude Code wrote it too.
 
 ## Design decisions
 
@@ -206,10 +219,14 @@ What the table says:
 ## Limits, said plainly
 
 - **A right table does not make a right sentence.** On 17 December 2026, in a first session
-  recorded through the page, the smallest model wrote that six hours hold "about 70%" of the
-  orders. The rows it had just read give 78 per cent. The agent's last step checks that an
-  answer holds a figure, not that the figure is the one in the rows. The twenty test questions
-  did not catch it: they score the figure asked for, not the sentences around it.
+  recorded through the page (`runs/recorded_first.jsonl`, by the same script), the smallest
+  model wrote that six hours hold "about 70%" of the orders. The rows it had just read give 78
+  per cent. The session of the picture has looser sentences of the same kind: "starts at 9:00"
+  (995 orders in the hour before), "39,517 orders" where an order counted once gives 39,516
+  (one invoice has lines on both sides of noon), and "very large orders cancelled on
+  9 December" for what was one order. The agent's last step checks that an answer holds a
+  figure, not that the figure is the one in the rows. The twenty test questions did not catch
+  it: they score the figure asked for, not the sentences around it.
 - **The page explains a query with a model, and has no login.** The sentence in plain words
   can be wrong or incomplete. The facts beside it are the parser's, but they name tables and
   columns, not meaning: a wrong filter or a wrong period would not show in them. And the page

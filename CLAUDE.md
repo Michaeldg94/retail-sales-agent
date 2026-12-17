@@ -36,6 +36,7 @@ All three must pass. Say what you ran and what it printed. "It should work" is n
 - `src/retail/`: ingest, build, checks, pipeline (the gate), db (sealed connections), server (MCP).
 - `agents/`: the same agent four ways. `mcp_bridge.py` is the one door to the server.
 - `app.py`: the LangGraph agent as a page (Streamlit). `agents/approval.py` is what a person is
-  shown before an open query runs. `tests/test_app.py` drives the page without a browser.
+  shown before an open query runs. `agents/charts.py` draws a chart from a tool's rows, by fixed
+  rules. `tests/test_app.py` drives the page without a browser.
 - `evals/`: the questions, the oracle, the scorer, the runner. `runs/`: every saved answer.
 - `.claude/skills/retail-sales-analyst/`: the Skill. `tests/test_skill.py` keeps it true.

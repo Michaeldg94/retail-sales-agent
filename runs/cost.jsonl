@@ -330,3 +330,8 @@
 {"at": "2026-12-17T15:59:28", "agent": "langgraph", "model": "claude-haiku-5-5", "usd": 0.000982, "input_tokens": 2844, "output_tokens": 1248}
 {"at": "2026-12-17T16:00:03", "agent": "langgraph", "model": "claude-haiku-5-5", "usd": 0.000295, "input_tokens": 224, "output_tokens": 397}
 {"at": "2026-12-17T16:00:27", "agent": "langgraph", "model": "claude-haiku-5-5", "usd": 0.000326, "input_tokens": 382, "output_tokens": 428}
+{"at": "2026-12-17T16:05:15", "agent": "langgraph", "model": "claude-haiku-5-5", "usd": 0.000784, "input_tokens": 2771, "output_tokens": 866}
+{"at": "2026-12-17T16:05:17", "agent": "langgraph", "model": "claude-haiku-5-5", "usd": 0.000221, "input_tokens": 91, "output_tokens": 349}
+{"at": "2026-12-17T16:05:19", "agent": "explainer", "model": "claude-haiku-5-5", "usd": 7.1e-05, "input_tokens": 263, "output_tokens": 90}
+{"at": "2026-12-17T16:05:21", "agent": "langgraph", "model": "claude-haiku-5-5", "usd": 0.000305, "input_tokens": 719, "output_tokens": 392}
+{"at": "2026-12-17T16:05:24", "agent": "langgraph", "model": "claude-haiku-5-5", "usd": 0.00035, "input_tokens": 675, "output_tokens": 417}
