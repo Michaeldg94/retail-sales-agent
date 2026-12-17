@@ -12,6 +12,10 @@ sys.path.insert(0, str(ROOT / "tests"))
 sys.path.insert(0, str(ROOT / "evals"))
 warnings.filterwarnings("ignore")
 os.environ.setdefault("RETAIL_QUERY_SECONDS", "2")   # the server under test stops an open query after 2 s
+# No test may spend money. One of the libraries loads the project's .env file when it is imported
+# (found by an independent AI review on 17 December 2026). A variable that is already set is not
+# replaced, so the real key never enters this process: a stand-in forgotten by a test fails, it does not pay.
+os.environ["ANTHROPIC_API_KEY"] = "not-a-key"
 
 
 @pytest.fixture(scope="session")

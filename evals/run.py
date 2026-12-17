@@ -104,6 +104,7 @@ def main() -> int:
                         help="'hard' runs evals/questions_hard.yaml, the set written to need the Skill")
     parser.add_argument("--run", type=int, default=1, help="with --set hard: the number of this run (1, 2, 3)")
     arguments = parser.parse_args()
+    common.load_env()                       # before any figure is printed: the money limit may be set in .env
     source = "questions.yaml" if arguments.which == "first" else "questions_hard.yaml"
     questions = yaml.safe_load((ROOT / "evals" / source).read_text(encoding="utf-8"))["questions"]
     questions = [question for question in questions if "TODO" not in question["question"]]

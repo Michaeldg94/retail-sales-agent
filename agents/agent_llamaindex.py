@@ -83,8 +83,12 @@ def answer(question: str, *, setup: str = "skill", model: str = common.DEFAULT_M
            show=None, write_cost: bool = True) -> dict:
     common.check_budget()
     meter = common.Meter(model=model, agent="llamaindex")
-    text = asyncio.run(_answer(question, setup, model, llm, meter, show or (lambda line: None)))
-    return meter.close(question, text.strip(), write=write_cost)
+    try:
+        text = asyncio.run(_answer(question, setup, model, llm, meter, show or (lambda line: None)))
+        return meter.close(question, text.strip(), write=write_cost)
+    finally:
+        if write_cost:
+            meter.log()                     # a run that failed half-way has still cost money
 
 
 def main() -> None:

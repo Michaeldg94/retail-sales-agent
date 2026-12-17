@@ -138,31 +138,77 @@ def make_llm(model: str, tools: list[dict]):
     return ChatAnthropic(model=model, max_tokens=16000, output_config={"effort": "medium"}).bind_tools(tools)
 
 
+class Session:
+    """One question on its way through the graph. It can stop for a person and go on later.
+
+    `pending` is what waits for a yes or a no (the tool and its arguments), or None.
+    `record` is the finished answer with everything that happened, or None while it runs.
+    A terminal asks at once (`answer`, below). A web page keeps the Session, shows the request,
+    and calls `resume` when somebody clicks: the graph saved its state, so nothing is redone.
+    What the model cost so far is written to the cost log each time the run stops, so a
+    question that nobody comes back to is still counted. Call `close` on a Session you give up.
+    """
+
+    def __init__(self, question: str, *, setup: str = "skill", model: str = common.DEFAULT_MODEL, llm=None,
+                 bridge: Bridge | None = None, approval: str = "never", show=None, write_cost: bool = True) -> None:
+        self.question, self.pending, self.record = question, None, None
+        self._write_cost = write_cost
+        self._own_bridge = bridge is None
+        self.bridge = bridge or Bridge(setup)
+        self.meter = common.Meter(model=model, agent="langgraph")
+        try:
+            tools = [{"name": tool.name, "description": tool.description, "input_schema": tool.input_schema}
+                     for tool in self.bridge.tools]
+            if setup == "skill":
+                tools += common.SKILL_TOOLS
+            system = common.system_prompt(setup, self.bridge.instructions, self.bridge.dictionary)
+            self._graph = build_graph(llm or make_llm(model, tools), self.bridge, system, self.meter,
+                                      approval=approval, show=show)
+            self._thread = {"configurable": {"thread_id": str(uuid.uuid4())}, "recursion_limit": 60}
+            self._advance({"messages": [HumanMessage(content=question)], "rounds": 0, "refused": [], "reminded": False})
+        except BaseException:
+            self.close()
+            raise
+
+    def _advance(self, what) -> None:
+        state = self._graph.invoke(what, self._thread)
+        waiting = state.get("__interrupt__")                   # the graph is waiting for a person
+        self.pending = waiting[0].value if waiting else None
+        if self.pending is None:
+            self.record = self.meter.close(self.question, text_of(state["messages"][-1]), write=self._write_cost)
+            self.close()
+        elif self._write_cost:
+            self.meter.log()
+
+    def resume(self, verdict: str) -> None:
+        """Give the person's answer ('yes' or anything else) and let the graph go on."""
+        try:
+            self._advance(Command(resume=verdict))
+        except BaseException:
+            self.close()
+            raise
+
+    def close(self) -> None:
+        if self._write_cost:
+            self.meter.log()                 # nothing new to write when the answer was finished
+        if self._own_bridge:
+            self._own_bridge = False
+            self.bridge.close()
+
+
 def answer(question: str, *, setup: str = "skill", model: str = common.DEFAULT_MODEL, llm=None,
            bridge: Bridge | None = None, approval: str = "never", decide=None, show=None,
            write_cost: bool = True) -> dict:
     """Answer one question with the graph. `decide` is called when a person must approve a
     query (it receives the tool and its arguments and returns 'yes' or 'no')."""
-    own_bridge = bridge is None
-    bridge = bridge or Bridge(setup)
-    meter = common.Meter(model=model, agent="langgraph")
+    session = Session(question, setup=setup, model=model, llm=llm, bridge=bridge, approval=approval,
+                      show=show, write_cost=write_cost)
     try:
-        tools = [{"name": tool.name, "description": tool.description, "input_schema": tool.input_schema}
-                 for tool in bridge.tools]
-        if setup == "skill":
-            tools += common.SKILL_TOOLS
-        system = common.system_prompt(setup, bridge.instructions, bridge.dictionary)
-        graph = build_graph(llm or make_llm(model, tools), bridge, system, meter, approval=approval, show=show)
-        thread = {"configurable": {"thread_id": str(uuid.uuid4())}, "recursion_limit": 60}
-        state = graph.invoke({"messages": [HumanMessage(content=question)], "rounds": 0, "refused": [], "reminded": False}, thread)
-        while state.get("__interrupt__"):                      # the graph is waiting for a person
-            pending = state["__interrupt__"][0].value
-            verdict = (decide or (lambda request: "yes"))(pending)
-            state = graph.invoke(Command(resume=verdict), thread)
-        return meter.close(question, text_of(state["messages"][-1]), write=write_cost)
+        while session.pending:
+            session.resume((decide or (lambda request: "yes"))(session.pending))
+        return session.record
     finally:
-        if own_bridge:
-            bridge.close()
+        session.close()
 
 
 def ask_person(request: dict) -> str:

@@ -38,12 +38,18 @@ class BudgetReached(RuntimeError):
 
 
 def load_env() -> None:
-    """Read ANTHROPIC_API_KEY from the project's .env file, if there is one. Never printed."""
+    """Read ANTHROPIC_API_KEY from the project's .env file, if there is one. Never printed.
+
+    The money limit is read again afterwards: this module is imported before the file is loaded,
+    so a RETAIL_BUDGET_USD written in .env would otherwise be ignored.
+    """
+    global BUDGET_USD
     try:
         from dotenv import load_dotenv
+        load_dotenv(ROOT / ".env")
     except ImportError:
-        return
-    load_dotenv(ROOT / ".env")
+        pass
+    BUDGET_USD = float(os.environ.get("RETAIL_BUDGET_USD", "30"))
 
 
 # --- money -------------------------------------------------------------------------------
@@ -80,6 +86,7 @@ class Meter:
     model_calls: int = 0
     tool_calls: list = field(default_factory=list)
     started: float = field(default_factory=time.time)
+    logged: list = field(default_factory=lambda: [0, 0, 0, 0])     # the tokens already in the cost log
 
     def add(self, input_tokens: int = 0, output_tokens: int = 0, cache_read: int = 0, cache_write: int = 0) -> None:
         self.input_tokens += int(input_tokens or 0)
@@ -104,11 +111,27 @@ class Meter:
             "input_tokens": self.input_tokens, "output_tokens": self.output_tokens,
             "cache_read": self.cache_read, "cache_write": self.cache_write, "usd": round(self.usd, 6),
         }
-        if write and self.model_calls:
-            RUNS.mkdir(parents=True, exist_ok=True)
-            with COST_LOG.open("a", encoding="utf-8") as handle:
-                handle.write(json.dumps({key: record[key] for key in ("at", "agent", "model", "usd", "input_tokens", "output_tokens")}) + "\n")
+        if write:
+            self.log()
         return record
+
+    def log(self) -> None:
+        """Write to the cost log what was used since the last time this was called.
+
+        It is called when an answer ends. It is also called when a run stops to wait for a
+        person, and when a run is given up: money already spent must count against the limit
+        even if nobody comes back. The lines of one answer add up to its cost.
+        """
+        now = [self.input_tokens, self.output_tokens, self.cache_read, self.cache_write]
+        new = [after - before for after, before in zip(now, self.logged, strict=True)]
+        if not any(new):
+            return
+        self.logged = now
+        RUNS.mkdir(parents=True, exist_ok=True)
+        with COST_LOG.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps({"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "agent": self.agent, "model": self.model,
+                                     "usd": round(cost_usd(self.model, *new), 6),
+                                     "input_tokens": new[0], "output_tokens": new[1]}) + "\n")
 
 
 # --- the Skill, loaded the way the Agent Skills format intends ---------------------------

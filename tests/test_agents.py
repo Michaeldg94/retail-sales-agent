@@ -100,3 +100,26 @@ def test_the_budget_stops_before_the_model_is_called(bridge, monkeypatch):
     monkeypatch.setattr(common, "spent", lambda: 31.0)
     with pytest.raises(common.BudgetReached):
         agent_by_hand.answer("q", client=FakeAnthropic([step_text("1")]), bridge=bridge, write_cost=False)
+
+
+def test_the_money_limit_written_in_the_env_file_is_used(monkeypatch, tmp_path):
+    # Found by an independent AI review on 17 December 2026: the limit was read when the module
+    # was imported, before the .env file was loaded, so a limit written there was ignored.
+    monkeypatch.setattr(common, "BUDGET_USD", 30.0)
+    monkeypatch.setattr(common, "ROOT", tmp_path)
+    (tmp_path / ".env").write_text("RETAIL_BUDGET_USD=1\n", encoding="utf-8")
+    monkeypatch.delenv("RETAIL_BUDGET_USD", raising=False)
+    common.load_env()
+    monkeypatch.delenv("RETAIL_BUDGET_USD", raising=False)       # load_env put it in the environment: take it out again
+    assert common.BUDGET_USD == 1.0
+
+
+def test_a_run_given_up_while_it_waits_is_still_in_the_cost_log(bridge, monkeypatch, tmp_path):
+    monkeypatch.setattr(common, "COST_LOG", tmp_path / "cost.jsonl")
+    count = ("run_select", {"sql": "SELECT count(*) FROM sales_lines"})
+    session = agent_langgraph.Session("q", llm=FakeChatModel([step_tools(count), step_text("1,038,804 lines.")]),
+                                      bridge=bridge, approval="ask")
+    assert session.pending and len((tmp_path / "cost.jsonl").read_text().splitlines()) == 1
+    session.resume("yes")
+    lines = [json.loads(line) for line in (tmp_path / "cost.jsonl").read_text().splitlines()]
+    assert len(lines) == 2 and round(sum(line["usd"] for line in lines), 6) == session.record["usd"]

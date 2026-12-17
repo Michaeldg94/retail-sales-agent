@@ -86,6 +86,8 @@ def answer(question: str, *, setup: str = "skill", model: str = common.DEFAULT_M
 
         return meter.close(question, final, write=write_cost)
     finally:
+        if write_cost:
+            meter.log()                     # a run that failed half-way has still cost money
         if own_bridge:
             bridge.close()
 
