@@ -8,7 +8,7 @@ Design rules, each one a decision you can defend:
   * Every result says what it rests on: the period, the number of orders, the unit.
   * An error tells the model what to do next (the valid dates, the valid choices).
   * Read-only: the tables are copied into memory, the connections are sealed, and the open
-    query tool accepts one SELECT only, inside a transaction that is rolled back (run_select).
+    query tool accepts one SELECT only, inside a read-only transaction that is rolled back (run_select).
   * The customer number never leaves the server: tools return groups, and free SQL runs on a
     copy of the data that does not hold the column (see db.py).
   * Every call is written to a log, one JSON line each (RETAIL_LOG, default runs/calls.jsonl).
@@ -376,7 +376,7 @@ def run_select(sql: str) -> dict[str, Any]:
          Looking at the first word is not enough: `WITH k AS (SELECT 1) DELETE FROM sales_lines`
          starts like a query and is a DELETE. (That hole was in the first version of this tool.
          A second AI review, independent of the first, found it on 11 December 2026.)
-      2. The statement runs inside a transaction that is always rolled back.
+      2. The statement runs inside a READ-ONLY transaction that is always rolled back.
       3. The result is small: at most 61 rows are fetched, a column that holds many values in
          one cell (a list, a struct, a map) is refused, and so is a result of more than
          MAX_CHARS characters. Without the last two, one row could carry the whole table.
@@ -384,9 +384,8 @@ def run_select(sql: str) -> dict[str, Any]:
 
     Under all four, the connection is sealed (db.py): no file, no network, and no customer column.
 
-    KNOWN GAP in wall 1, found by a later AI review on 11 December 2026 and reproduced: DuckDB
-    types `WITH d AS (DELETE FROM sales_lines RETURNING *) SELECT count(*) FROM d` as a SELECT.
-    So wall 1 lets that write through, and only wall 2 undoes it. See "Known limits" in the README.
+    Closed on 17 December 2026: the transaction now starts READ ONLY, so the database itself
+    refuses any write, even one hidden in a WITH clause that the parser calls a SELECT.
     """
     body = sql.strip().rstrip(";").strip()
     try:
@@ -401,7 +400,7 @@ def run_select(sql: str) -> dict[str, Any]:
                         "This tool reads. It cannot change, add or remove anything.")
     cursor = _open.cursor()
     stopper = threading.Timer(QUERY_SECONDS, cursor.interrupt)
-    cursor.execute("BEGIN TRANSACTION")
+    cursor.execute("BEGIN TRANSACTION READ ONLY")
     try:
         stopper.start()
         cursor.execute(body)

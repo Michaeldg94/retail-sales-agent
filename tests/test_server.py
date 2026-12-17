@@ -93,6 +93,7 @@ def test_find_product_then_sql(bridge, expected):
     ("WITH k AS (SELECT 1) UPDATE sales_lines SET amount = 0", "this statement is a UPDATE"),
     ("WITH k AS (SELECT 1) INSERT INTO sales_lines SELECT * FROM sales_lines LIMIT 1", "this statement is a INSERT"),
     ("EXPLAIN ANALYZE DELETE FROM sales_lines", "only a SELECT"),
+    ("WITH d AS (DELETE FROM sales_lines RETURNING *) SELECT count(*) FROM d", "read-only"),
     ("CREATE TABLE copy AS SELECT * FROM sales_lines", "only a SELECT"),
 ])
 def test_run_select_refuses_what_it_must(bridge, sql, reason):

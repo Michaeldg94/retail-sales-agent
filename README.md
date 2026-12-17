@@ -67,7 +67,7 @@ To read the code, start with `src/retail/build.py` (the five decisions at its to
    seven named tools cover what a sales team asks every week. One open query tool covers the
    rest.
 4. **The open query tool sits behind four walls.** The database's own parser must see exactly
-   one statement of type SELECT. It runs in a transaction that is always rolled back. The
+   one statement of type SELECT. It runs in a read-only transaction that is always rolled back. The
    result is small: at most 61 rows are fetched, a cell that holds a list is refused, and so
    is a result of more than 100,000 characters. It is stopped after ten seconds. Under them,
    the connection can read no file, write no temporary file and reach no network, and its copy
@@ -75,8 +75,8 @@ To read the code, start with `src/retail/build.py` (the five decisions at its to
    **Two faults were found in it, both by AI reviews, on 11 December 2026.** In the first
    version the only guard against writing was a look at the first word, so
    `WITH k AS (SELECT 1) DELETE FROM sales_lines` went through. That one is closed, and attack
-   tests cover it (`tests/test_server.py`). The second is still open: see the first line of
-   "Limits".
+   tests cover it (`tests/test_server.py`). The second, a delete hidden inside a `WITH` clause, I closed on 17 December 2026: the attack
+   test first, then a read-only transaction.
 5. **Errors are sentences the model can act on.** "by must be one of: month, quarter,
    weekday. You sent 'day'." A model can then correct itself on the next call.
 6. **The Skill is the method, the server is the access.** The Skill says that "sales" means net
@@ -145,11 +145,6 @@ What the table says:
 
 ## Limits, said plainly
 
-- **Open: a write hidden in a `WITH` clause passes the first wall of the open query tool.**
-  DuckDB types `WITH d AS (DELETE FROM sales_lines RETURNING *) SELECT count(*) FROM d` as a
-  SELECT, so the parser check lets it through. The rollback undoes it, and the data on disk is
-  never touched, but one wall is not doing its job. An AI review found it on 11 December 2026.
-  The cure is to start the transaction read-only, with the attack test written first.
 - **A group can hold one customer.** The named tools return groups, never a customer number.
   But in 2011 eight countries have a single identified customer, so a row of `sales_by_country`
   for one of them is one customer's year. A minimum group size is not built.
@@ -195,3 +190,4 @@ What the table says:
 ## Licence
 
 MIT. The data has its own licence (CC BY 4.0), see above.
+
